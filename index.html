@@ -2,30 +2,36 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
   <title>Ссылка со звуком</title>
   <style>
     html, body { height: 100%; margin: 0; }
     body {
       display: grid;
       place-items: center;
+      padding: 24px;
+      box-sizing: border-box;
       background: #111;
       color: #fff;
-      font-family: system-ui, "Segoe UI", sans-serif;
+      font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
     a {
       display: inline-block;
-      padding: 28px 48px;
+      padding: 28px clamp(24px, 8vw, 56px);
       border-radius: 18px;
       background: #ff2d2d;
       color: #fff;
-      font-size: clamp(28px, 6vw, 56px);
+      font-size: clamp(28px, 8vw, 56px);
       font-weight: 800;
+      text-align: center;
       text-decoration: none;
       box-shadow: 0 0 40px rgba(255, 45, 45, .6);
       transition: transform .12s ease;
+      touch-action: manipulation;
     }
-    a:hover { transform: scale(1.05); }
+    a:hover, a:active { transform: scale(1.05); }
   </style>
 </head>
 <body>

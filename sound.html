@@ -12,15 +12,20 @@
       align-items: center;
       justify-content: center;
       gap: 24px;
+      padding: 24px max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
       background: #200;
       color: #fff;
-      font-family: system-ui, "Segoe UI", sans-serif;
+      font-family: system-ui, "Segoe UI", Roboto, sans-serif;
       text-align: center;
       user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
     }
-    h1 { font-size: clamp(26px, 7vw, 64px); margin: 0; padding: 0 16px; }
-    #hint { font-size: 20px; opacity: .85; min-height: 1.4em; }
+    h1 { font-size: clamp(26px, 8vw, 64px); margin: 0; }
+    #hint { font-size: clamp(16px, 4.5vw, 22px); opacity: .85; min-height: 1.4em; }
     button {
+      min-height: 52px;
       padding: 14px 28px;
       border: 0;
       border-radius: 12px;
@@ -29,6 +34,8 @@
       cursor: pointer;
       background: #ffcc00;
       color: #000;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
     button.stop { background: #444; color: #fff; }
     body.playing h1 { animation: pulse .3s infinite alternate; }
@@ -127,23 +134,34 @@
       return true;
     }
 
+    let unlock = null;
+
+    function removeUnlock() {
+      if (!unlock) return;
+      window.removeEventListener('pointerdown', unlock, true);
+      window.removeEventListener('touchend', unlock, true);
+      window.removeEventListener('keydown', unlock, true);
+      unlock = null;
+    }
+
     function tryAutoplay() {
       try {
         const ac = ensureCtx();
         if (ac.state === 'suspended') {
-          // Ждём первый клик/нажатие клавиши
-          hint.textContent = 'Нажми в любом месте, чтобы включить звук';
-          const unlock = () => {
-            window.removeEventListener('pointerdown', unlock, true);
-            window.removeEventListener('keydown', unlock, true);
+          // Android-браузеры (особенно встроенные в мессенджеры) требуют касания.
+          hint.textContent = '👆 Нажми в любом месте, чтобы включить звук';
+          unlock = (e) => {
+            // Кнопки запускают звук сами в обработчике click
+            if (e.target && e.target.closest && e.target.closest('button')) return;
+            removeUnlock();
             startSound();
           };
           window.addEventListener('pointerdown', unlock, true);
+          window.addEventListener('touchend', unlock, true);
           window.addEventListener('keydown', unlock, true);
           ac.resume().then(() => {
             if (ac.state === 'running' && !playing) {
-              window.removeEventListener('pointerdown', unlock, true);
-              window.removeEventListener('keydown', unlock, true);
+              removeUnlock();
               startSound();
             }
           }).catch(() => {});
@@ -151,15 +169,24 @@
         }
         startSound();
       } catch (e) {
-        hint.textContent = 'Нажми в любом месте, чтобы включить звук';
+        hint.textContent = '👆 Нажми в любом месте, чтобы включить звук';
       }
     }
 
     document.getElementById('play').addEventListener('click', () => {
+      removeUnlock();
       if (playing) stopSound();
       startSound();
     });
-    document.getElementById('stop').addEventListener('click', stopSound);
+    document.getElementById('stop').addEventListener('click', () => {
+      removeUnlock();
+      stopSound();
+    });
+
+    // Если вкладка ушла в фон, останавливаем звук
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && playing) stopSound();
+    });
 
     // Пытаемся запустить сразу при открытии страницы
     window.addEventListener('load', tryAutoplay);
