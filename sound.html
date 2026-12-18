@@ -38,7 +38,6 @@
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
-    button.stop { background: #444; color: #fff; }
     body.playing h1 { animation: pulse .3s infinite alternate; }
     @keyframes pulse {
       from { transform: scale(1); text-shadow: 0 0 10px #f00; }
@@ -47,18 +46,20 @@
   </style>
 </head>
 <body>
-  <h1>🔊 ГРОМКИЙ ЗВУК 🔊</h1>
+  <h1 id="title">🔊 ГРОМКИЙ ЗВУК 🔊</h1>
   <div id="hint">Включаю на максимальную громкость…</div>
   <div>
     <button id="play">▶ Ещё раз</button>
-    <button id="stop" class="stop">■ Стоп</button>
   </div>
 
   <audio id="snd" src="12345.mp3" preload="auto" playsinline></audio>
 
   <script>
     const hint = document.getElementById('hint');
+    const title = document.getElementById('title');
     const audio = document.getElementById('snd');
+    const IDLE_TITLE = '🔊 ГРОМКИЙ ЗВУК 🔊';
+    const PLAY_TITLE = 'Джейн Доу';
     audio.volume = 1.0; // максимальная громкость
 
     let unlock = null;
@@ -74,6 +75,7 @@
 
     function setPlaying(on) {
       document.body.classList.toggle('playing', on);
+      title.textContent = on ? PLAY_TITLE : IDLE_TITLE;
       if (on) {
         started = true;
         hint.textContent = 'ИГРАЕТ НА МАКСИМУМЕ!';
@@ -109,21 +111,18 @@
     audio.addEventListener('playing', () => setPlaying(true));
     audio.addEventListener('ended', () => {
       document.body.classList.remove('playing');
+      title.textContent = IDLE_TITLE;
       hint.textContent = 'Нажми «Ещё раз», чтобы повторить';
     });
     audio.addEventListener('pause', () => {
       document.body.classList.remove('playing');
+      title.textContent = IDLE_TITLE;
     });
     audio.addEventListener('error', () => {
       hint.textContent = 'Не удалось загрузить звук 😕';
     });
 
     document.getElementById('play').addEventListener('click', startSound);
-    document.getElementById('stop').addEventListener('click', () => {
-      removeUnlock();
-      try { audio.pause(); audio.currentTime = 0; } catch (e) {}
-      hint.textContent = 'Остановлено. Нажми «Ещё раз», чтобы повторить';
-    });
 
     // Если вкладка ушла в фон, останавливаем звук
     document.addEventListener('visibilitychange', () => {
