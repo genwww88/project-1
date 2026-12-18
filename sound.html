@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>🔊 ГРОМКИЙ ЗВУК</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      background: #200;
+      color: #fff;
+      font-family: system-ui, "Segoe UI", sans-serif;
+      text-align: center;
+      user-select: none;
+    }
+    h1 { font-size: clamp(26px, 7vw, 64px); margin: 0; padding: 0 16px; }
+    #hint { font-size: 20px; opacity: .85; min-height: 1.4em; }
+    button {
+      padding: 14px 28px;
+      border: 0;
+      border-radius: 12px;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #ffcc00;
+      color: #000;
+    }
+    button.stop { background: #444; color: #fff; }
+    body.playing h1 { animation: pulse .3s infinite alternate; }
+    @keyframes pulse {
+      from { transform: scale(1); text-shadow: 0 0 10px #f00; }
+      to   { transform: scale(1.08); text-shadow: 0 0 50px #f00, 0 0 90px #ff0; }
+    }
+  </style>
+</head>
+<body>
+  <h1>🔊 ГРОМКИЙ ЗВУК 🔊</h1>
+  <div id="hint">Включаю на максимальную громкость…</div>
+  <div>
+    <button id="play">▶ Ещё раз</button>
+    <button id="stop" class="stop">■ Стоп</button>
+  </div>
+
+  <script>
+    const DURATION = 6000;            // длительность звука, мс
+    const hint = document.getElementById('hint');
+    let ctx = null;
+    let stopTimer = null;
+    let playing = false;
+
+    function ensureCtx() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        ctx = new AC();
+      }
+      return ctx;
+    }
+
+    function stopSound() {
+      clearTimeout(stopTimer);
+      if (ctx) {
+        // Закрытие контекста мгновенно обрывает звук
+        ctx.close().catch(() => {});
+        ctx = null;
+      }
+      playing = false;
+      document.body.classList.remove('playing');
+      hint.textContent = 'Нажми «Ещё раз», чтобы повторить';
+    }
+
+    function startSound() {
+      if (playing) return true;
+      const ac = ensureCtx();
+
+      // Если автозапуск заблокирован браузером — попробуем после жеста
+      if (ac.state !== 'running') {
+        ac.resume().catch(() => {});
+      }
+
+      const now = ac.currentTime;
+
+      // Основной тон: пила на максимальной громкости (gain = 1.0)
+      const osc = ac.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 880;
+
+      // Второй тон: квадрат, чтобы звук был резче и громче
+      const osc2 = ac.createOscillator();
+      osc2.type = 'square';
+      osc2.frequency.value = 440;
+
+      // Сирена: частота скачет 700 ↔ 1300 Гц каждые 0.3 с
+      const lfo = ac.createOscillator();
+      lfo.type = 'square';
+      lfo.frequency.value = 3.3;
+      const lfoGain = ac.createGain();
+      lfoGain.gain.value = 300;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      lfoGain.connect(osc2.frequency);
+
+      const gain = ac.createGain();
+      gain.gain.value = 1.0; // максимум
+
+      osc.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ac.destination);
+
+      osc.start(now);
+      osc2.start(now);
+      lfo.start(now);
+
+      playing = true;
+      document.body.classList.add('playing');
+      hint.textContent = 'ИГРАЕТ НА МАКСИМУМЕ!';
+
+      stopTimer = setTimeout(() => {
+        try { osc.stop(); osc2.stop(); lfo.stop(); } catch (e) {}
+        stopSound();
+      }, DURATION);
+
+      return true;
+    }
+
+    function tryAutoplay() {
+      try {
+        const ac = ensureCtx();
+        if (ac.state === 'suspended') {
+          // Ждём первый клик/нажатие клавиши
+          hint.textContent = 'Нажми в любом месте, чтобы включить звук';
+          const unlock = () => {
+            window.removeEventListener('pointerdown', unlock, true);
+            window.removeEventListener('keydown', unlock, true);
+            startSound();
+          };
+          window.addEventListener('pointerdown', unlock, true);
+          window.addEventListener('keydown', unlock, true);
+          ac.resume().then(() => {
+            if (ac.state === 'running' && !playing) {
+              window.removeEventListener('pointerdown', unlock, true);
+              window.removeEventListener('keydown', unlock, true);
+              startSound();
+            }
+          }).catch(() => {});
+          return;
+        }
+        startSound();
+      } catch (e) {
+        hint.textContent = 'Нажми в любом месте, чтобы включить звук';
+      }
+    }
+
+    document.getElementById('play').addEventListener('click', () => {
+      if (playing) stopSound();
+      startSound();
+    });
+    document.getElementById('stop').addEventListener('click', stopSound);
+
+    // Пытаемся запустить сразу при открытии страницы
+    window.addEventListener('load', tryAutoplay);
+  </script>
+</body>
+</html>
