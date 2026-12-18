@@ -52,7 +52,7 @@
     <button id="play">▶ Ещё раз</button>
   </div>
 
-  <audio id="snd" src="12345.mp3" preload="auto" playsinline></audio>
+  <audio id="snd" src="12345.mp3" preload="auto" playsinline loop></audio>
 
   <script>
     const hint = document.getElementById('hint');
@@ -61,6 +61,7 @@
     const IDLE_TITLE = '🔊 ГРОМКИЙ ЗВУК 🔊';
     const PLAY_TITLE = 'Джейн Доу';
     audio.volume = 1.0; // максимальная громкость
+    audio.loop = true;  // циклическое воспроизведение
 
     let unlock = null;
     let started = false; // звук уже запускался хотя бы раз
