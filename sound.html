@@ -2,7 +2,8 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#200000">
   <title>🔊 ГРОМКИЙ ЗВУК</title>
   <style>
     html, body { height: 100%; margin: 0; }
@@ -23,7 +24,7 @@
       touch-action: manipulation;
     }
     h1 { font-size: clamp(26px, 8vw, 64px); margin: 0; }
-    #hint { font-size: clamp(16px, 4.5vw, 22px); opacity: .85; min-height: 1.4em; }
+    #hint { font-size: clamp(16px, 4.5vw, 22px); opacity: .85; min-height: 1.4em; max-width: 90vw; }
     button {
       min-height: 52px;
       padding: 14px 28px;
@@ -53,88 +54,15 @@
     <button id="stop" class="stop">■ Стоп</button>
   </div>
 
+  <audio id="snd" src="12345.mp3" preload="auto" playsinline></audio>
+
   <script>
-    const DURATION = 6000;            // длительность звука, мс
     const hint = document.getElementById('hint');
-    let ctx = null;
-    let stopTimer = null;
-    let playing = false;
-
-    function ensureCtx() {
-      if (!ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        ctx = new AC();
-      }
-      return ctx;
-    }
-
-    function stopSound() {
-      clearTimeout(stopTimer);
-      if (ctx) {
-        // Закрытие контекста мгновенно обрывает звук
-        ctx.close().catch(() => {});
-        ctx = null;
-      }
-      playing = false;
-      document.body.classList.remove('playing');
-      hint.textContent = 'Нажми «Ещё раз», чтобы повторить';
-    }
-
-    function startSound() {
-      if (playing) return true;
-      const ac = ensureCtx();
-
-      // Если автозапуск заблокирован браузером — попробуем после жеста
-      if (ac.state !== 'running') {
-        ac.resume().catch(() => {});
-      }
-
-      const now = ac.currentTime;
-
-      // Основной тон: пила на максимальной громкости (gain = 1.0)
-      const osc = ac.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.value = 880;
-
-      // Второй тон: квадрат, чтобы звук был резче и громче
-      const osc2 = ac.createOscillator();
-      osc2.type = 'square';
-      osc2.frequency.value = 440;
-
-      // Сирена: частота скачет 700 ↔ 1300 Гц каждые 0.3 с
-      const lfo = ac.createOscillator();
-      lfo.type = 'square';
-      lfo.frequency.value = 3.3;
-      const lfoGain = ac.createGain();
-      lfoGain.gain.value = 300;
-      lfo.connect(lfoGain);
-      lfoGain.connect(osc.frequency);
-      lfoGain.connect(osc2.frequency);
-
-      const gain = ac.createGain();
-      gain.gain.value = 1.0; // максимум
-
-      osc.connect(gain);
-      osc2.connect(gain);
-      gain.connect(ac.destination);
-
-      osc.start(now);
-      osc2.start(now);
-      lfo.start(now);
-
-      playing = true;
-      document.body.classList.add('playing');
-      hint.textContent = 'ИГРАЕТ НА МАКСИМУМЕ!';
-
-      stopTimer = setTimeout(() => {
-        try { osc.stop(); osc2.stop(); lfo.stop(); } catch (e) {}
-        stopSound();
-      }, DURATION);
-
-      return true;
-    }
+    const audio = document.getElementById('snd');
+    audio.volume = 1.0; // максимальная громкость
 
     let unlock = null;
+    let started = false; // звук уже запускался хотя бы раз
 
     function removeUnlock() {
       if (!unlock) return;
@@ -144,52 +72,73 @@
       unlock = null;
     }
 
-    function tryAutoplay() {
-      try {
-        const ac = ensureCtx();
-        if (ac.state === 'suspended') {
-          // Android-браузеры (особенно встроенные в мессенджеры) требуют касания.
-          hint.textContent = '👆 Нажми в любом месте, чтобы включить звук';
-          unlock = (e) => {
-            // Кнопки запускают звук сами в обработчике click
-            if (e.target && e.target.closest && e.target.closest('button')) return;
-            removeUnlock();
-            startSound();
-          };
-          window.addEventListener('pointerdown', unlock, true);
-          window.addEventListener('touchend', unlock, true);
-          window.addEventListener('keydown', unlock, true);
-          ac.resume().then(() => {
-            if (ac.state === 'running' && !playing) {
-              removeUnlock();
-              startSound();
-            }
-          }).catch(() => {});
-          return;
-        }
-        startSound();
-      } catch (e) {
-        hint.textContent = '👆 Нажми в любом месте, чтобы включить звук';
+    function setPlaying(on) {
+      document.body.classList.toggle('playing', on);
+      if (on) {
+        started = true;
+        hint.textContent = 'ИГРАЕТ НА МАКСИМУМЕ!';
       }
     }
 
-    document.getElementById('play').addEventListener('click', () => {
+    function startSound() {
       removeUnlock();
-      if (playing) stopSound();
-      startSound();
+      try { audio.pause(); } catch (e) {}
+      try { audio.currentTime = 0; } catch (e) {}
+      audio.volume = 1.0;
+      const p = audio.play();
+      if (p && p.catch) {
+        p.catch(() => showUnlockHint());
+      }
+    }
+
+    function showUnlockHint() {
+      if (unlock) return;
+      hint.textContent = '👆 Нажми в любом месте, чтобы включить звук';
+      unlock = (e) => {
+        // Кнопки запускают звук сами в обработчике click
+        if (e.target && e.target.closest && e.target.closest('button')) return;
+        removeUnlock();
+        startSound();
+      };
+      window.addEventListener('pointerdown', unlock, true);
+      window.addEventListener('touchend', unlock, true);
+      window.addEventListener('keydown', unlock, true);
+    }
+
+    audio.addEventListener('play', () => setPlaying(true));
+    audio.addEventListener('playing', () => setPlaying(true));
+    audio.addEventListener('ended', () => {
+      document.body.classList.remove('playing');
+      hint.textContent = 'Нажми «Ещё раз», чтобы повторить';
     });
+    audio.addEventListener('pause', () => {
+      document.body.classList.remove('playing');
+    });
+    audio.addEventListener('error', () => {
+      hint.textContent = 'Не удалось загрузить звук 😕';
+    });
+
+    document.getElementById('play').addEventListener('click', startSound);
     document.getElementById('stop').addEventListener('click', () => {
       removeUnlock();
-      stopSound();
+      try { audio.pause(); audio.currentTime = 0; } catch (e) {}
+      hint.textContent = 'Остановлено. Нажми «Ещё раз», чтобы повторить';
     });
 
     // Если вкладка ушла в фон, останавливаем звук
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && playing) stopSound();
+      if (document.hidden && !audio.paused) {
+        audio.pause();
+      }
     });
 
     // Пытаемся запустить сразу при открытии страницы
-    window.addEventListener('load', tryAutoplay);
+    window.addEventListener('load', () => {
+      const p = audio.play();
+      if (p && p.catch) {
+        p.catch(() => showUnlockHint());
+      }
+    });
   </script>
 </body>
 </html>
